@@ -1,8 +1,9 @@
-import { useState, type JSX } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import type { BuildCodec } from '../build/build-code';
 import type { Catalog, Tree } from '../catalog/catalog';
 import { backdropUrl } from '../planner/asset-urls';
 import { AbilityWheel } from '../planner/ability-wheel';
+import { BuildNameField } from '../planner/build-name-field';
 import { FitToWidth } from '../planner/fit-to-width';
 import { TREE_VIEW } from '../planner/geometry';
 import { InfoPanel } from '../planner/info-panel';
@@ -22,6 +23,8 @@ type AppProps = {
 };
 
 const REPOSITORY_URL = 'https://github.com/nyiriattila88/dawnwalker-build-planner';
+// The title of index.html, which a named build puts its name in front of.
+const TITLE = 'The Blood of Dawnwalker Build Planner';
 
 export function App({ catalog, codec, address }: AppProps): JSX.Element {
   const { build, code, link, unreadableAddress, apply, load, reset } = useBuild(
@@ -32,6 +35,11 @@ export function App({ catalog, codec, address }: AppProps): JSX.Element {
   const [screen, setScreen] = useState<Screen>('character');
   const [tree, setTree] = useState<Tree>(() => catalog.tree('swordmastery'));
   const [target, setTarget] = useState<InfoTarget>({ kind: 'tree', tree });
+  const name = build.name();
+
+  useEffect(() => {
+    document.title = name === '' ? TITLE : `${name} · ${TITLE}`;
+  }, [name]);
 
   const selectTree = (next: Tree): void => {
     setTree(next);
@@ -51,6 +59,8 @@ export function App({ catalog, codec, address }: AppProps): JSX.Element {
           <span className="masthead-app">Build Planner</span>
         </h1>
       </header>
+
+      <BuildNameField name={name} onChange={apply} />
 
       <ScreenTabs screen={screen} build={build} onSelect={setScreen} />
 
@@ -100,7 +110,13 @@ export function App({ catalog, codec, address }: AppProps): JSX.Element {
         </button>
       </div>
 
-      <SharePanel code={code} link={link} onLoad={load} unreadableAddress={unreadableAddress} />
+      <SharePanel
+        name={name}
+        code={code}
+        link={link}
+        onLoad={load}
+        unreadableAddress={unreadableAddress}
+      />
 
       <footer className="footer">
         A fan-made planner for The Blood of Dawnwalker, not affiliated with Rebel Wolves or Bandai

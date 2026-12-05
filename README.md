@@ -26,6 +26,8 @@ it was copied from.
 - **The info panel.** What a perk or an ability does at each rank, in the game's own words, what each
   rank costs in skill points and time, and when it applies: by day, by night or anytime.
 - **Totals.** Skill points and time segments spent, per tree and in all.
+- **A name.** A name of up to 60 characters travels in the link with the build and shows in the
+  browser tab.
 
 ## How sure the numbers are
 

@@ -21,6 +21,10 @@ const STINGING_BLADE = codeOf((build) => {
   build.addRank(catalog.perk('stinging-blade'));
 });
 
+const NAMED = codeOf((build) => {
+  build.rename('Night Hunter');
+});
+
 // Every rank of every Swordmastery perk, far more than the 35 skill points its Ultimate Perks ask for.
 const SWORDMASTERY_PERKS = codeOf((build) => {
   for (const perk of catalog.tree('swordmastery').perks) {
@@ -53,6 +57,8 @@ const openPlanner = (code = ''): Planner => {
 
 const perkNode = (name: string, rank: number, ranks: number): HTMLElement =>
   screen.getByRole('button', { name: `${name}, rank ${rank} of ${ranks}` });
+
+const nameField = (): HTMLElement => screen.getByRole('textbox', { name: 'Build name' });
 
 const ultimateNode = (name: string, state: 'learned' | 'not learned'): HTMLElement =>
   screen.getByRole('button', { name: `${name}, Ultimate Perk, ${state}` });
@@ -163,5 +169,52 @@ describe('App', () => {
 
     expect(perkNode('Stinging Blade', 0, 4)).toBeInTheDocument();
     expect(shown.at(-1)).toBeNull();
+  });
+
+  it('puts a typed name into the address and the page title', async () => {
+    const { user, shown } = openPlanner();
+
+    await user.type(nameField(), 'Night Hunter');
+
+    expect(shown.at(-1)).toBe(NAMED);
+    expect(document.title).toBe('Night Hunter · The Blood of Dawnwalker Build Planner');
+  });
+
+  it('shows the name of the address and keeps a space typed after it', async () => {
+    const { user, shown } = openPlanner(NAMED);
+
+    await user.type(nameField(), ' ');
+
+    expect(nameField()).toHaveValue('Night Hunter ');
+    expect(screen.getByText('Night Hunter')).toHaveClass('share-name');
+    expect(shown.at(-1)).toBe(NAMED);
+  });
+
+  it('shows the name in its one spelling once the field loses the focus', async () => {
+    const { user } = openPlanner();
+    await user.type(nameField(), 'Night  Hunter ');
+
+    await user.tab();
+
+    expect(nameField()).toHaveValue('Night Hunter');
+  });
+
+  it('shows the name of a pasted build code in place of the one typed', async () => {
+    const { user } = openPlanner();
+    await user.type(nameField(), 'Draft');
+
+    await user.click(screen.getByRole('textbox', { name: 'Paste a build code' }));
+    await user.paste(NAMED);
+    await user.click(screen.getByRole('button', { name: 'Load' }));
+
+    expect(nameField()).toHaveValue('Night Hunter');
+  });
+
+  it('empties the name on Reset All', async () => {
+    const { user } = openPlanner(NAMED);
+
+    await user.click(screen.getByRole('button', { name: 'Reset All' }));
+
+    expect(nameField()).toHaveValue('');
   });
 });

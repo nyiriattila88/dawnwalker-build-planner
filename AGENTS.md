@@ -40,6 +40,12 @@ ESLint checks both, so a wrong import fails `pnpm check`.
   change that cannot keep today's codes needs another mark they cannot contain, such as `~`, with the
   older layouts still read. The pinned codes in `src/build/build-code.test.ts` guard this, never
   change them to make a test pass.
+- **The name is read after the number, never inside it.** A named build adds a second `.` and the
+  name's UTF-8 in base64url behind the number (`src/build/build-code.ts`), only in the `.` codes: a
+  1.0 code has no name. A new field goes into the number as above, never into the name section, and a
+  later layout takes a new mark such as `~`. Only a name in the spelling of `normalizeBuildName`
+  (`src/build/build.ts`) decodes, so changing that function can turn away names that were shared
+  before.
 - **A perk comes after the perk it requires.** Decoding adds ranks in data order, so a parent must come
   first. The catalog refuses data that breaks this.
 - **An estimate is never shown as the game's own number.** A rank's `cost.estimated` and a perk's

@@ -11,11 +11,17 @@ type Panel = {
   readonly onLoad: Mock<(text: string) => boolean>;
 };
 
-const renderPanel = ({ readable = true, unreadableAddress = false } = {}): Panel => {
+const renderPanel = ({ name = '', readable = true, unreadableAddress = false } = {}): Panel => {
   const user = userEvent.setup();
   const onLoad = vi.fn<(text: string) => boolean>(() => readable);
   render(
-    <SharePanel code={CODE} link={LINK} onLoad={onLoad} unreadableAddress={unreadableAddress} />,
+    <SharePanel
+      name={name}
+      code={CODE}
+      link={LINK}
+      onLoad={onLoad}
+      unreadableAddress={unreadableAddress}
+    />,
   );
   return { user, onLoad };
 };
@@ -23,6 +29,12 @@ const renderPanel = ({ readable = true, unreadableAddress = false } = {}): Panel
 const pasteField = (): HTMLElement => screen.getByRole('textbox', { name: 'Paste a build code' });
 
 describe('SharePanel', () => {
+  it('shows the name of a named build above its code', () => {
+    renderPanel({ name: 'Night Hunter' });
+
+    expect(screen.getByText('Night Hunter')).toHaveClass('share-name');
+  });
+
   it('copies the build code and the link and says which one it copied', async () => {
     const { user } = renderPanel();
 

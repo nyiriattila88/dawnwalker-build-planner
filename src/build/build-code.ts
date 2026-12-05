@@ -1,5 +1,12 @@
 import type { Ability, Catalog } from '../catalog/catalog';
-import { Build, QUICKSLOT_TREES, type BuildView, type QuickslotSet } from './build';
+import {
+  Build,
+  NAME_LENGTH,
+  normalizeBuildName,
+  QUICKSLOT_TREES,
+  type BuildView,
+  type QuickslotSet,
+} from './build';
 
 export type BuildCodec = {
   readonly encode: (build: BuildView) => string;
@@ -9,10 +16,13 @@ export type BuildCodec = {
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const BASE = BigInt(ALPHABET.length);
-// Starts every code written since 1.0.2. The alphabet lacks it, so no 1.0 code can carry it.
+// Starts every code written since 1.0.2. The alphabet lacks it, so no 1.0 code can carry it. A named
+// build adds a second mark and its name after the number, so the number reads the same either way.
 const MARK = '.';
-// Far longer than any build's code, so pasted junk is turned away before any arithmetic.
+// Far longer than any build's number, so pasted junk is turned away before any arithmetic.
 const LONGEST = 120;
+// The base64url of the longest name: four UTF-8 bytes for every code point at most.
+const LONGEST_NAME = Math.ceil((NAME_LENGTH * 4 * 8) / 6);
 
 // 1.0 took Mercurial Fervour's first rank as granted, so its digit counted the ranks bought on top.
 // Its codes carry no mark and are read with the ranks they bought.
@@ -129,6 +139,51 @@ const fromText = (text: string): bigint | null => {
   return value;
 };
 
+// A name's UTF-8 bytes in base64url without padding.
+const nameToText = (name: string): string => {
+  let text = '';
+  let bits = 0;
+  let pending = 0;
+  for (const byte of new TextEncoder().encode(name)) {
+    pending = (pending << 8) | byte;
+    bits += 8;
+    while (bits >= 6) {
+      bits -= 6;
+      text += ALPHABET[(pending >> bits) & 63] ?? '';
+    }
+    pending &= (1 << bits) - 1;
+  }
+  return bits > 0 ? text + (ALPHABET[(pending << (6 - bits)) & 63] ?? '') : text;
+};
+
+// The name a segment spells, or null unless it is a name in its one spelling written the one way.
+const nameFromText = (text: string): string | null => {
+  if (text === '' || text.length > LONGEST_NAME) return null;
+  const bytes: number[] = [];
+  let bits = 0;
+  let pending = 0;
+  for (const char of text) {
+    const digit = ALPHABET.indexOf(char);
+    if (digit < 0) return null;
+    pending = (pending << 6) | digit;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((pending >> bits) & 255);
+      pending &= (1 << bits) - 1;
+    }
+  }
+  let name: string;
+  try {
+    name = new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes));
+  } catch {
+    return null;
+  }
+  return name !== '' && normalizeBuildName(name) === name && nameToText(name) === text
+    ? name
+    : null;
+};
+
 const write = (walk: readonly Field[], build: BuildView): string => {
   let value = 0n;
   let weight = 1n;
@@ -139,25 +194,32 @@ const write = (walk: readonly Field[], build: BuildView): string => {
   return toText(value);
 };
 
-// Writes a build as a mark and one mixed-radix number in base64url. A build has exactly one code and
-// a code exactly one build: decoding rebuilds through the commands of Build and accepts only a code
-// in its one spelling whose every digit the result holds, a droppable one or nothing.
+// Writes a build as a mark and one mixed-radix number in base64url, and a named build adds a second
+// mark and the name's UTF-8 in base64url. A build has exactly one code and a code exactly one build:
+// decoding rebuilds through the commands of Build and accepts only a code in its one spelling whose
+// every digit the result holds, a droppable one or nothing.
 export function createBuildCodec(catalog: Catalog): BuildCodec {
   const current = fields(catalog, (ability) => ability.granted);
   const before = fields(catalog, (ability) => GRANTED_IN_1_0[ability.id] ?? ability.granted);
 
-  const encode = (build: BuildView): string => MARK + write(current, build);
+  const encode = (build: BuildView): string => {
+    const name = build.name();
+    return MARK + write(current, build) + (name === '' ? '' : MARK + nameToText(name));
+  };
 
   const decode = (code: string): Build | null => {
-    if (code.length > LONGEST) return null;
     const marked = code.startsWith(MARK);
+    // Only a marked code has a name, after a second mark. A third mark is refused.
+    const [text = '', nameText, ...more] = marked ? code.slice(MARK.length).split(MARK) : [code];
+    if (text === '' || text.length > LONGEST || more.length > 0) return null;
+    const name = nameText === undefined ? '' : nameFromText(nameText);
+    if (name === null) return null;
     const walk = marked ? current : before;
-    const text = marked ? code.slice(MARK.length) : code;
-    if (text === '') return null;
     const value = fromText(text);
     if (value === null || toText(value) !== text) return null;
     let rest = value;
     const build = new Build(catalog);
+    build.rename(name);
     const digits: { readonly field: Field; readonly digit: number }[] = [];
     for (const field of walk) {
       const radix = BigInt(field.radix);

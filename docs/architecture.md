@@ -54,6 +54,12 @@ Since 1.0.2 a code starts with `.`, which base64url lacks. A code without it was
 took Mercurial Fervour's first rank as granted: it is read with the layout of 1.0 and keeps the ranks
 it bought, and the address bar then shows the build's code in today's form.
 
+A named build adds a second `.` and the name after the number, as its UTF-8 bytes in base64url. The name
+is not a field of the walk, so a build's number is the same with and without one. A name has one spelling
+(`normalizeBuildName` in `src/build/build.ts`: NFC, single spaces, no control characters, at most 60 code
+points), and a code is accepted only with a name in that spelling, so a named build too has exactly one
+code. A code of 1.0 has no name.
+
 ## The two screens
 
 The **character screen** draws a tree in the pixels of a 1920 by 1080 screenshot of the game: the

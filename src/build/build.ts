@@ -35,12 +35,32 @@ const combine = (total: Spending, more: Spending | CostData): Spending => ({
 const sum = (ranks: readonly RankData[], from: number, to: number): Spending =>
   ranks.slice(from, to).reduce((total, rank) => combine(total, rank.cost), NOTHING);
 
+// The longest build name, in code points, so a name is never cut inside a character.
+export const NAME_LENGTH = 60;
+
+// A name in its one spelling: NFC, whitespace runs as one space, no control characters (Cc only, a
+// ZWJ emoji needs its Cf joiner), trimmed and capped at 60 code points. Taking a control character out
+// can leave two spaces side by side, so they run together again, or a second pass would change it.
+export const normalizeBuildName = (name: string): string =>
+  Array.from(
+    name
+      .normalize('NFC')
+      .replace(/\s+/gu, ' ')
+      .replace(/\p{Cc}/gu, '')
+      .replace(/ {2,}/gu, ' ')
+      .trim(),
+  )
+    .slice(0, NAME_LENGTH)
+    .join('')
+    .trimEnd();
+
 export type BuildView = Omit<QueryView<Build>, 'clone'>;
 
-// A planned character: perk and ability ranks, one Ultimate Perk per tree, the abilities on the
-// wheel and the two quickslot sets. Every command leaves it valid, so the rules live here only.
+// A planned character: its name, perk and ability ranks, one Ultimate Perk per tree, the abilities on
+// the wheel and the two quickslot sets. Every command leaves it valid, so the rules live here only.
 export class Build {
   readonly #catalog: Catalog;
+  #name = '';
   readonly #perkRanks = new Map<PerkId, number>();
   readonly #abilityRanks = new Map<AbilityId, number>();
   readonly #ultimates = new Map<TreeId, UltimateId>();
@@ -60,6 +80,7 @@ export class Build {
 
   clone(): Build {
     const copy = new Build(this.#catalog);
+    copy.#name = this.#name;
     for (const [id, rank] of this.#perkRanks) copy.#perkRanks.set(id, rank);
     for (const [id, rank] of this.#abilityRanks) copy.#abilityRanks.set(id, rank);
     for (const [tree, id] of this.#ultimates) copy.#ultimates.set(tree, id);
@@ -67,6 +88,17 @@ export class Build {
     copy.#quickslots.day = [...this.#quickslots.day];
     copy.#quickslots.night = [...this.#quickslots.night];
     return copy;
+  }
+
+  // --- Name
+
+  // The build's name in its one spelling, or an empty string.
+  name(): string {
+    return this.#name;
+  }
+
+  rename(name: string): void {
+    this.#name = normalizeBuildName(name);
   }
 
   // --- Perks
@@ -260,10 +292,12 @@ export class Build {
     return this.#catalog.trees.map((tree) => this.treeSpending(tree.id)).reduce(combine, NOTHING);
   }
 
-  // Nothing beyond what the story grants: no ranks bought, nothing on the wheel or the quickslots.
+  // No name and nothing beyond what the story grants: no ranks bought, nothing on the wheel or the
+  // quickslots.
   isEmpty(): boolean {
     const placed = [...this.#slots.values(), this.#quickslots.day, this.#quickslots.night].flat();
     return (
+      this.#name === '' &&
       this.#perkRanks.size === 0 &&
       this.#ultimates.size === 0 &&
       this.#catalog.abilities.every((ability) => this.abilityRank(ability) === ability.granted) &&

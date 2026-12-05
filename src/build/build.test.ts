@@ -3,7 +3,7 @@ import { createGameCatalog } from '../catalog/game-catalog';
 import type { AbilityId } from '../data/abilities';
 import type { PerkId } from '../data/perks';
 import type { TreeId } from '../data/trees';
-import { Build } from './build';
+import { Build, normalizeBuildName } from './build';
 
 const catalog = createGameCatalog();
 const perk = (id: PerkId) => catalog.perk(id);
@@ -233,5 +233,79 @@ describe('Build quickslots', () => {
     copy.unslot('witchcraft', 0);
 
     expect(original.slotAt('witchcraft', 0)?.id).toBe('burning-blood');
+  });
+});
+
+describe('Build name', () => {
+  it('starts without a name, and an empty build stays empty only without one', () => {
+    const build = new Build(catalog);
+    const before = [build.name(), build.isEmpty()];
+
+    build.rename('Night Hunter');
+
+    expect(before).toEqual(['', true]);
+    expect([build.name(), build.isEmpty()]).toEqual(['Night Hunter', false]);
+  });
+
+  it('trims the name, drops control characters and runs whitespace together', () => {
+    const build = new Build(catalog);
+
+    build.rename('  Blood\t\tand\u0000 \n steel  ');
+
+    expect(build.name()).toBe('Blood and steel');
+  });
+
+  it('caps the name at 60 code points without splitting one', () => {
+    const build = new Build(catalog);
+
+    build.rename(`${'a'.repeat(59)}\u{1F987}\u{1F987}`);
+
+    expect(Array.from(build.name())).toHaveLength(60);
+    expect(build.name().endsWith('\u{1F987}')).toBe(true);
+  });
+
+  it('writes a name in NFC', () => {
+    const build = new Build(catalog);
+
+    build.rename('Cafe\u0301');
+
+    expect(build.name()).toBe('Caf\u00E9');
+  });
+
+  it('gives the same name when a name is normalized twice', () => {
+    const tricky = [
+      'e\u0301\u0302 combining marks',
+      '\u1100\u1161\u11A8 \uD55C\uAE00 Hangul',
+      '\u{1F469}\u200D\u{1F4BB} ZWJ emoji',
+      ' \t\u00A0mixed\u2028\u2029 \r\n whitespace\u3000 ',
+      'a \u0000 b \u007F c',
+      `${'x'.repeat(59)} \u{1F987}\u{1F987}`,
+      `${'y'.repeat(59)}e\u0301\u0302`,
+      '\u{1F987}'.repeat(61),
+    ];
+
+    const once = tricky.map(normalizeBuildName);
+
+    expect(once.map(normalizeBuildName)).toEqual(once);
+    expect(once.every((name) => Array.from(name).length <= 60)).toBe(true);
+  });
+
+  it('treats a name of only whitespace as no name', () => {
+    const build = new Build(catalog);
+    build.rename('Coen');
+
+    build.rename(' \t ');
+
+    expect(build.name()).toBe('');
+  });
+
+  it('gives a clone its own name', () => {
+    const build = new Build(catalog);
+    build.rename('Day');
+
+    const clone = build.clone();
+    clone.rename('Night');
+
+    expect([build.name(), clone.name()]).toEqual(['Day', 'Night']);
   });
 });

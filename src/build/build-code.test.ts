@@ -138,6 +138,65 @@ describe('createBuildCodec', () => {
     expect(decoded?.rank(catalog.perk('precision'))).toBeGreaterThan(0);
   });
 
+  it('reads back a named build, accents and an emoji included', () => {
+    const build = smallBuild();
+    build.rename('Árvíztűrő vámpír \u{1F987}');
+
+    const code = codec.encode(build);
+    const decoded = codec.decode(code);
+
+    expect(code.split('.')).toHaveLength(3);
+    expect(code.startsWith(`${codec.encode(smallBuild())}.`)).toBe(true);
+    expect(decoded?.name()).toBe('Árvíztűrő vámpír \u{1F987}');
+    expect(decoded && codec.encode(decoded)).toBe(code);
+  });
+
+  it('reads a code with one mark, and a code of 1.0, as a build without a name', () => {
+    const codes = ['.BdtLTzYg_s7MicgXp4djLxBtYwAAZefB0gAA', 'BK9vcpGz_wvW1KAS7GxPWNnxHAAAZefB0gAA'];
+
+    expect(codes.map((code) => codec.decode(code)?.name())).toEqual(['', '']);
+  });
+
+  it('reads back a name of 60 code points', () => {
+    const build = new Build(catalog);
+    build.rename('\u{1F987}'.repeat(60));
+
+    const decoded = codec.decode(codec.encode(build));
+
+    expect(decoded?.name()).toBe('\u{1F987}'.repeat(60));
+  });
+
+  it('rejects a name segment that is not one name written the one way', () => {
+    const number = codec.encode(smallBuild());
+    const named = (name: string): string => {
+      const build = smallBuild();
+      build.rename(name);
+      return codec.encode(build);
+    };
+    const segment = (name: string): string => named(name).split('.')[2] ?? '';
+    const inputs = [
+      // empty
+      `${number}.`,
+      // not base64url
+      `${number}.Ab+c`,
+      // the same bytes with padding, and with stray low bits in the last character
+      `${number}.${segment('Ab')}=`,
+      `${number}.QWJ`,
+      // not UTF-8: a lone continuation byte
+      `${number}.gA`,
+      // "a  b", a name that is not in its one spelling
+      `${number}.YSAgYg`,
+      // 61 code points
+      `${number}.${segment('a'.repeat(60))}YQ`,
+      // a third mark
+      `${named('Solo')}.${segment('Solo')}`,
+      // a name behind a code of 1.0
+      `BK9vcpGz_wvW1KAS7GxPWNnxHAAAZefB0gAA.${segment('Solo')}`,
+    ];
+
+    expect(inputs.map((input) => codec.decode(input))).toEqual(inputs.map(() => null));
+  });
+
   it('rejects a second spelling of a build', () => {
     expect(['AA', '.AA'].map((code) => codec.decode(code))).toEqual([null, null]);
     expect(['A', '.A'].map((code) => codec.decode(code)?.isEmpty())).toEqual([true, true]);

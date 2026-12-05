@@ -1,0 +1,32 @@
+/* The build's name, above the screen tabs */
+
+.build-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.build-name-label {
+  color: var(--gold);
+  font-size: 15px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.build-name input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 520px;
+  padding: 6px 10px;
+  border: 1px solid var(--field-border);
+  background: var(--field);
+  color: var(--bright);
+  font: inherit;
+  font-size: 18px;
+}
+
+.build-name input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
