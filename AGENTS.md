@@ -2,8 +2,9 @@
 
 This file is for anyone changing this repository with an AI assistant or agent. The [README](README.md)
 says what the planner is, [docs/architecture.md](docs/architecture.md) how it is built and run, and
-[docs/data.md](docs/data.md) where the game data comes from and how sure it is. This file records what
-has to be done after a change, and what is easy to break.
+[docs/data.md](docs/data.md) where the game data comes from and how sure it is, and
+[docs/adr/](docs/adr/README.md) why it is built this way. This file records what has to be done after a
+change, and what is easy to break.
 
 ## Commands
 
@@ -55,6 +56,13 @@ ESLint checks both, so a wrong import fails `pnpm check`.
   `import.meta.env.BASE_URL` in `src/planner/asset-urls.ts`, because GitHub Pages serves the site under
   `/dawnwalker-build-planner/`. Icons are named after the ids in `src/data/`, so renaming an id loses
   its icon.
+
+## Decisions
+
+A decision that shapes the code has a record in [docs/adr/](docs/adr/README.md), one decision per file.
+When a decision changes, write a new record or an amendment: the old record keeps its text, and its
+Status line gains a `Superseded by` note that links forward. Check the records that name the old
+decision (`git grep` for its names) before you call the change done.
 
 ## Before you call a change done
 
