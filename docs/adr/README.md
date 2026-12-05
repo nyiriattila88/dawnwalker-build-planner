@@ -14,6 +14,7 @@ file names read as a list of them.
 | [0007](0007-a-version-goes-live-when-its-tag-is-pushed.md)                          | A version goes live when its tag is pushed                          |
 | [0008](0008-the-tree-pane-keeps-the-games-pixels.md)                                | The tree pane keeps the game's pixels                               |
 | [0009](0009-assets-are-served-under-the-base-path-with-the-release-in-the-query.md) | Assets are served under the base path with the release in the query |
+| [0010](0010-a-build-name-travels-in-the-build-code-as-its-own-section.md)           | A build name travels in the build code as its own section           |
 
 ## How to write one
 
@@ -21,7 +22,8 @@ file names read as a list of them.
 - Sections: Context, Decision (present tense), Considered, Consequences (ending with what was not
   verified), Sources (`path:line@sha`, checked against committed code).
 - A changed decision gets a new record or an amendment. The old record keeps its text, and its Status
-  line gains `Superseded by [ADR NNNN](...) on <date>: <one line>`. Links go both ways.
+  line gains `Superseded by [ADR NNNN](...) on <date>: <one line>`, or `Amended by` when the new
+  record only extends it. Links go both ways.
 - English, names exactly as the code spells them, no em dash.
 
 ## About the first nine
